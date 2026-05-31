@@ -2,8 +2,8 @@
 
 use App\Http\Controllers\Admin\AnswerController;
 use App\Http\Controllers\Admin\AdvanceController;
-use App\Http\Controllers\Admin\FileController;
 use App\Http\Controllers\Admin\CourseController;
+use App\Http\Controllers\Admin\FileController;
 use App\Http\Controllers\Admin\ForumController;
 use App\Http\Controllers\Admin\GoalController;
 use App\Http\Controllers\Admin\LessonController;
@@ -14,8 +14,15 @@ use App\Http\Controllers\Admin\ResultController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\ForumInteractionController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PrivateConversationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicPreRegisterController;
+use App\Http\Controllers\Student\AdvanceController as StudentAdvanceController;
+use App\Http\Controllers\Student\CourseController as StudentCourseController;
+use App\Http\Controllers\Student\ForumController as StudentForumController;
+use App\Http\Controllers\Student\LessonController as StudentLessonController;
+use App\Http\Controllers\Student\QuestionController as StudentQuestionController;
+use App\Http\Controllers\Student\ResultController as StudentResultController;
 use App\Http\Controllers\Teacher\AdvanceController as TeacherAdvanceController;
 use App\Http\Controllers\Teacher\AnswerController as TeacherAnswerController;
 use App\Http\Controllers\Teacher\CourseController as TeacherCourseController;
@@ -24,12 +31,6 @@ use App\Http\Controllers\Teacher\LessonController as TeacherLessonController;
 use App\Http\Controllers\Teacher\QuestionController as TeacherQuestionController;
 use App\Http\Controllers\Teacher\ResultController as TeacherResultController;
 use App\Http\Controllers\Teacher\StudentController as TeacherStudentController;
-use App\Http\Controllers\Student\AdvanceController as StudentAdvanceController;
-use App\Http\Controllers\Student\CourseController as StudentCourseController;
-use App\Http\Controllers\Student\ForumController as StudentForumController;
-use App\Http\Controllers\Student\LessonController as StudentLessonController;
-use App\Http\Controllers\Student\QuestionController as StudentQuestionController;
-use App\Http\Controllers\Student\ResultController as StudentResultController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -90,19 +91,12 @@ Route::middleware(['auth', 'verified', 'admin'])
             ->name('pre-registers.reject');
 
         Route::resource('pre-registers', PreRegisterController::class);
-
         Route::resource('users', UserController::class);
-
         Route::resource('courses', CourseController::class);
-
         Route::resource('courses.goals', GoalController::class);
-
         Route::resource('courses.objectives', ObjectiveController::class);
-
         Route::resource('courses.lessons', LessonController::class);
-
         Route::resource('lessons.questions', QuestionController::class);
-
         Route::resource('questions.answers', AnswerController::class);
 
         Route::resource('results', ResultController::class)->only([
@@ -161,22 +155,7 @@ Route::middleware(['auth', 'verified', 'teacher'])
             'show',
         ]);
 
-        /*
-        |--------------------------------------------------------------------------
-        | Preguntas del profesor
-        |--------------------------------------------------------------------------
-        | El profesor podrá administrar preguntas dentro de sus cursos asignados.
-        | La validación de que el curso le pertenece se hará en el controlador.
-        */
         Route::resource('courses.lessons.questions', TeacherQuestionController::class);
-
-        /*
-        |--------------------------------------------------------------------------
-        | Respuestas del profesor
-        |--------------------------------------------------------------------------
-        | El profesor podrá administrar respuestas dentro de las preguntas
-        | pertenecientes a las lecciones de sus cursos asignados.
-        */
         Route::resource('courses.lessons.questions.answers', TeacherAnswerController::class);
 
         Route::resource('results', TeacherResultController::class)->only([
@@ -264,10 +243,55 @@ Route::middleware(['auth', 'verified', 'student'])
 
 /*
 |--------------------------------------------------------------------------
-| Notificaciones, comentarios, respuestas y reacciones
+| Mensajes privados, notificaciones, comentarios, respuestas y reacciones
 |--------------------------------------------------------------------------
 */
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('/messages', [PrivateConversationController::class, 'index'])
+        ->name('messages.index');
+
+    Route::get('/messages/create', [PrivateConversationController::class, 'create'])
+        ->name('messages.create');
+
+    Route::post('/messages', [PrivateConversationController::class, 'store'])
+        ->name('messages.store');
+
+    Route::get('/messages/blocked/list', [PrivateConversationController::class, 'blocked'])
+        ->name('messages.blocked');
+
+    Route::delete('/messages/blocked/{user}', [PrivateConversationController::class, 'unblock'])
+        ->name('messages.unblock');
+
+    Route::get('/messages/{message}', [PrivateConversationController::class, 'show'])
+        ->name('messages.show');
+
+    Route::post('/messages/{message}/reply', [PrivateConversationController::class, 'reply'])
+        ->name('messages.reply');
+
+    Route::patch('/messages/{message}/accept', [PrivateConversationController::class, 'accept'])
+        ->name('messages.accept');
+
+    Route::patch('/messages/{message}/reject', [PrivateConversationController::class, 'reject'])
+        ->name('messages.reject');
+
+    Route::patch('/messages/{message}/block', [PrivateConversationController::class, 'block'])
+        ->name('messages.block');
+
+    Route::delete('/messages/{message}/clear', [PrivateConversationController::class, 'clearConversation'])
+        ->name('messages.clear');
+
+    Route::delete('/messages/{message}/selected-messages', [PrivateConversationController::class, 'destroySelectedMessages'])
+        ->name('messages.selected-messages.destroy');
+
+    Route::patch('/private-messages/{privateMessage}', [PrivateConversationController::class, 'updateMessage'])
+        ->name('private-messages.update');
+
+    Route::delete('/private-messages/{privateMessage}', [PrivateConversationController::class, 'destroyMessage'])
+        ->name('private-messages.destroy');
+
+    Route::post('/private-messages/{privateMessage}/react', [PrivateConversationController::class, 'react'])
+        ->name('private-messages.react');
+
     Route::get('/notifications', [NotificationController::class, 'index'])
         ->name('notifications.index');
 

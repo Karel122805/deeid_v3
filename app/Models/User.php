@@ -7,6 +7,7 @@ use App\Notifications\ResetPasswordNotification;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -18,11 +19,6 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, SoftDeletes;
 
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var list<string>
-     */
     protected $fillable = [
         'role_id',
         'name',
@@ -35,21 +31,11 @@ class User extends Authenticatable
         'confirmation_code',
     ];
 
-    /**
-     * The attributes that should be hidden for serialization.
-     *
-     * @var list<string>
-     */
     protected $hidden = [
         'password',
         'remember_token',
     ];
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
     protected function casts(): array
     {
         return [
@@ -59,9 +45,6 @@ class User extends Authenticatable
         ];
     }
 
-    /**
-     * Enviar notificación personalizada para restablecer contraseña.
-     */
     public function sendPasswordResetNotification($token): void
     {
         $this->notify(new ResetPasswordNotification($token));
@@ -111,18 +94,12 @@ class User extends Authenticatable
             ->latest();
     }
 
-    /**
-     * Notificaciones que recibe el usuario.
-     */
     public function appNotifications(): HasMany
     {
         return $this->hasMany(AppNotification::class, 'user_id')
             ->latest();
     }
 
-    /**
-     * Notificaciones no leídas del usuario.
-     */
     public function unreadAppNotifications(): HasMany
     {
         return $this->hasMany(AppNotification::class, 'user_id')
@@ -130,9 +107,6 @@ class User extends Authenticatable
             ->latest();
     }
 
-    /**
-     * Notificaciones leídas del usuario.
-     */
     public function readAppNotifications(): HasMany
     {
         return $this->hasMany(AppNotification::class, 'user_id')
@@ -140,22 +114,74 @@ class User extends Authenticatable
             ->latest();
     }
 
-    /**
-     * Notificaciones causadas por este usuario.
-     * Ejemplo: comentó, reaccionó, se inscribió, creó foro.
-     */
     public function triggeredAppNotifications(): HasMany
     {
         return $this->hasMany(AppNotification::class, 'actor_id')
             ->latest();
     }
 
-    /**
-     * Cantidad de notificaciones no leídas.
-     */
     public function unreadNotificationsCount(): int
     {
         return $this->unreadAppNotifications()->count();
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Mensajes privados
+    |--------------------------------------------------------------------------
+    */
+
+    public function privateConversations(): BelongsToMany
+    {
+        return $this->belongsToMany(PrivateConversation::class, 'private_conversation_user')
+            ->withPivot('last_read_at')
+            ->withTimestamps();
+    }
+
+    public function sentPrivateMessages(): HasMany
+    {
+        return $this->hasMany(PrivateMessage::class, 'sender_id');
+    }
+
+    public function receivedPrivateMessages(): HasMany
+    {
+        return $this->hasMany(PrivateMessage::class, 'receiver_id');
+    }
+
+    public function blockedUsers(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'private_message_blocks', 'blocker_id', 'blocked_id')
+            ->withTimestamps();
+    }
+
+    public function blockedByUsers(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'private_message_blocks', 'blocked_id', 'blocker_id')
+            ->withTimestamps();
+    }
+
+    public function blocksMade(): HasMany
+    {
+        return $this->hasMany(PrivateMessageBlock::class, 'blocker_id');
+    }
+
+    public function blocksReceived(): HasMany
+    {
+        return $this->hasMany(PrivateMessageBlock::class, 'blocked_id');
+    }
+
+    public function hasBlocked(User $user): bool
+    {
+        return $this->blockedUsers()
+            ->where('users.id', $user->id)
+            ->exists();
+    }
+
+    public function isBlockedBy(User $user): bool
+    {
+        return $this->blockedByUsers()
+            ->where('users.id', $user->id)
+            ->exists();
     }
 
     public function isAdmin(): bool
